@@ -40,7 +40,7 @@ VARIANT_VALUES=$(COIN)
 # and SLIP-0044 standards.
 # If your app needs it, you can specify multiple path by using:
 # `PATH_APP_LOAD_PARAMS = "44'/1'" "45'/1'"`
-APPPATH = "44'/354'"
+APPPATH = "44'/354'" "44'/1005'"
 
 
 ifeq ($(COIN),DOT)

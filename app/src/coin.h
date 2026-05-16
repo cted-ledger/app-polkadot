@@ -29,7 +29,8 @@ extern "C" {
 
 #define HDPATH_LEN_DEFAULT            5
 #define HDPATH_0_DEFAULT              (0x80000000 | 0x2c)
-#define HDPATH_1_DEFAULT              (0x80000000 | 0x162)
+#define HDPATH_1_DEFAULT              (0x80000000 | 0x162)   // Polkadot (354)
+#define HDPATH_1_BITTENSOR            (0x80000000 | 0x3ED)   // Bittensor (1005)
 
 #define SK_LEN_25519                  64u
 #define SCALAR_LEN_ED25519            32u

@@ -56,7 +56,8 @@ void handle_check_address(check_address_parameters_t *params) {
             return;
         }
     }
-    if (path_head[0] != HDPATH_0_DEFAULT || path_head[1] != HDPATH_1_DEFAULT) {
+    if (path_head[0] != HDPATH_0_DEFAULT ||
+        (path_head[1] != HDPATH_1_DEFAULT && path_head[1] != HDPATH_1_BITTENSOR)) {
         return;
     }
 #endif
