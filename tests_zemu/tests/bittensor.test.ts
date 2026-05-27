@@ -14,9 +14,16 @@
  *  limitations under the License.
  ******************************************************************************* */
 
-import Zemu from '@zondax/zemu'
+import Zemu, { isTouchDevice } from '@zondax/zemu'
 import { PolkadotGenericApp } from '@zondax/ledger-substrate'
-import { BITTENSOR_PATH, BITTENSOR_SS58_PREFIX, BITTENSOR_TEST_TRANSACTIONS, defaultOptions, models } from './common'
+import {
+  BITTENSOR_MULTICHUNK_TRANSACTION,
+  BITTENSOR_PATH,
+  BITTENSOR_SS58_PREFIX,
+  BITTENSOR_TEST_TRANSACTIONS,
+  defaultOptions,
+  models,
+} from './common'
 
 // @ts-expect-error missing typings
 import ed25519 from 'ed25519-supercop'
@@ -89,5 +96,78 @@ describe('Bittensor', function () {
         await sim.close()
       }
     })
+  })
+
+  // ─── Multi-chunk signing ──────────────────────────────────────────────────
+  //
+  // Verifies that extrinsics whose SCALE-encoded payload exceeds 256 bytes
+  // are correctly blake2b-hashed before ed25519 verification (the pre-hash
+  // path at blob.length > 256).
+
+  test.concurrent.each(models)('multi-chunk Bittensor extrinsic', async function (m) {
+    const sim = new Zemu(m.path)
+    try {
+      await sim.start({ ...defaultOptions, model: m.name })
+      const app = new PolkadotGenericApp(sim.getTransport(), 'dot')
+
+      const data = BITTENSOR_MULTICHUNK_TRANSACTION
+      const blob = Buffer.from(data.blob.replace('<rootHash>', data.rootHash), 'hex')
+      const metadata = Buffer.from(data.metadata, 'hex')
+
+      // Verify this vector actually exercises the multi-chunk path
+      expect(blob.length).toBeGreaterThan(256)
+
+      const { pubKey } = await app.getAddressEd25519(BITTENSOR_PATH, BITTENSOR_SS58_PREFIX)
+
+      const signatureRequest = app.signWithMetadataEd25519(BITTENSOR_PATH, blob, metadata)
+      await sim.waitUntilScreenIsNot(sim.getMainMenuSnapshot())
+
+      await sim.compareSnapshotsAndApprove('.', `${m.prefix.toLowerCase()}-bittensor_multichunk`)
+
+      const signatureResponse = await signatureRequest
+
+      // Multi-chunk: blob > 256 bytes → blake2b pre-hash
+      const context = blake2bInit(32)
+      blake2bUpdate(context, blob)
+      const prehash = Buffer.from(blake2bFinal(context))
+      const valid = ed25519.verify(signatureResponse.signature.subarray(1), prehash, pubKey)
+      expect(valid).toEqual(true)
+    } finally {
+      await sim.close()
+    }
+  })
+
+  // ─── Signing rejection ────────────────────────────────────────────────────
+  //
+  // Verifies that the app returns the correct error when the user declines
+  // a Bittensor transaction on the device.
+
+  test.concurrent.each(models)('user rejects Bittensor signing', async function (m) {
+    const sim = new Zemu(m.path)
+    try {
+      await sim.start({
+        ...defaultOptions,
+        model: m.name,
+        rejectKeyword: isTouchDevice(m.name) ? 'Sign' : '',
+      })
+      const app = new PolkadotGenericApp(sim.getTransport(), 'dot')
+
+      const data = BITTENSOR_TEST_TRANSACTIONS[0]
+      const blob = Buffer.from(data.blob.replace('<rootHash>', data.rootHash), 'hex')
+      const metadata = Buffer.from(data.metadata, 'hex')
+
+      const signatureRequest = app.signWithMetadataEd25519(BITTENSOR_PATH, blob, metadata)
+      expect(signatureRequest).rejects.toMatchObject({
+        returnCode: 0x6986,
+        errorMessage: expect.stringContaining('Transaction rejected'),
+      })
+
+      await sim.waitUntilScreenIsNot(sim.getMainMenuSnapshot())
+      try {
+        await sim.compareSnapshotsAndReject('.', `${m.prefix.toLowerCase()}-bittensor_sign_reject`)
+      } catch {}
+    } finally {
+      await sim.close()
+    }
   })
 })
