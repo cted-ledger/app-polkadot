@@ -21,7 +21,6 @@
 #include "swap_utils.h"
 #include "zxformat.h"
 
-#define DOT_SS58_PREFIX        0
 #define ED25519_ADD_KIND       0
 #define ADDRESS_PARAMS_MIN_LEN (1u + 1u + sizeof(uint32_t) * HDPATH_LEN_DEFAULT)
 
@@ -62,8 +61,12 @@ void handle_check_address(check_address_parameters_t *params) {
     }
 #endif
 
+    swap_coin_config_t coin_config =
+        get_swap_coin_config(params->address_parameters, params->address_parameters_length);
+    G_swap_state.coin_config = coin_config;
+
     zxerr_t err = crypto_fillAddress_standalone(params->address_parameters + 2, params->address_parameters_length - 2,
-                                                buffer, sizeof(buffer), &replyLen, DOT_SS58_PREFIX);
+                                                buffer, sizeof(buffer), &replyLen, coin_config.ss58_prefix);
     if (err != zxerr_ok || replyLen <= PK_LEN_25519) {
         MEMZERO(buffer, sizeof(buffer));
         return;

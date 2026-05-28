@@ -20,11 +20,27 @@
 #include "swap.h"
 #include "zxformat.h"
 
-#define DOT_COIN_AMOUNT_DECIMAL_PLACES 10
-#define DOT_COIN_TICKER                "DOT "
+#include "coin.h"
+
 ////////////////////////////////////////////////////////////////
 
-zxerr_t bytesAmountToStringBalance(uint8_t *amount, uint8_t amount_len, char *out, uint8_t out_len) {
+swap_coin_config_t get_swap_coin_config(const uint8_t *address_parameters, uint8_t address_parameters_length) {
+    swap_coin_config_t config = {.decimals = DOT_DECIMALS, .ticker = DOT_TICKER, .ss58_prefix = DOT_SS58_PREFIX};
+    if (address_parameters != NULL && address_parameters_length >= 2 + 2 * sizeof(uint32_t)) {
+        uint32_t coin_type = 0;
+        if (readU32BE(address_parameters + 2 + sizeof(uint32_t), &coin_type) == zxerr_ok) {
+            if (coin_type == HDPATH_1_BITTENSOR) {
+                config.decimals = TAO_DECIMALS;
+                config.ticker = TAO_TICKER;
+                config.ss58_prefix = TAO_SS58_PREFIX;
+            }
+        }
+    }
+    return config;
+}
+
+zxerr_t bytesAmountToStringBalance(uint8_t *amount, uint8_t amount_len, uint8_t decimals, const char *ticker, char *out,
+                                   uint8_t out_len) {
     if (amount == NULL || out == NULL) {
         return zxerr_no_data;
     }
@@ -36,12 +52,12 @@ zxerr_t bytesAmountToStringBalance(uint8_t *amount, uint8_t amount_len, char *ou
     bignumBigEndian_bcdprint(out, out_len, tmpBuf, sizeof(tmpBuf));
 
     // Format number.
-    if (!intstr_to_fpstr_inplace(out, out_len, DOT_COIN_AMOUNT_DECIMAL_PLACES)) {
+    if (!intstr_to_fpstr_inplace(out, out_len, decimals)) {
         return zxerr_encoding_failed;
     }
 
     // Add ticker prefix.
-    CHECK_ZXERR(z_str3join(out, out_len, DOT_COIN_TICKER, ""))
+    CHECK_ZXERR(z_str3join(out, out_len, ticker, ""))
 
     // Trim trailing zeros
     number_inplace_trimming(out, 1);

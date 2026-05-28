@@ -36,8 +36,17 @@ void handle_get_printable_amount(get_printable_amount_parameters_t *params) {
 
     MEMCPY(amount + MAX_AMOUNT_LENGTH - params->amount_length, params->amount, params->amount_length);
 
+    // Detect coin from exchange-provided coin_configuration (ticker string)
+    uint8_t decimals = DOT_DECIMALS;
+    const char *ticker = DOT_TICKER;
+    if (params->coin_configuration_length >= 3 && memcmp(params->coin_configuration, "TAO", 3) == 0) {
+        decimals = TAO_DECIMALS;
+        ticker = TAO_TICKER;
+    }
+
     char tmp_amount[100] = {0};
-    const zxerr_t zxerr = bytesAmountToStringBalance(amount, sizeof(amount), tmp_amount, sizeof(tmp_amount));
+    const zxerr_t zxerr = bytesAmountToStringBalance(amount, sizeof(amount), decimals, ticker, tmp_amount,
+                                                      sizeof(tmp_amount));
 
     if (zxerr != zxerr_ok || strnlen(tmp_amount, sizeof(tmp_amount)) > sizeof(params->printable_amount)) {
         return;

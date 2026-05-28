@@ -20,6 +20,7 @@
 #include "parser_common.h"
 #include "stdbool.h"
 #include "stdint.h"
+#include "swap_utils.h"
 #include "zxerror.h"
 
 #define MAX_AMOUNT_LENGTH              16
@@ -33,6 +34,8 @@ typedef struct {
     /* Is swap mode */
     uint8_t called_from_swap;
     uint8_t should_exit;
+    /* Coin-specific config (DOT or TAO), resolved from derivation path */
+    swap_coin_config_t coin_config;
 } swap_globals_t;
 
 extern swap_globals_t G_swap_state;

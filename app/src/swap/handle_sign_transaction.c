@@ -44,6 +44,8 @@ bool copy_transaction_parameters(create_transaction_parameters_t *sign_transacti
     uint8_t amount[MAX_AMOUNT_LENGTH] = {0};
     uint8_t amount_length = {0};
     uint8_t fees[MAX_FEES_LENGTH] = {0};
+    // Save coin_config before BSS clear (set by handle_check_address)
+    swap_coin_config_t coin_config = G_swap_state.coin_config;
 
     strncpy(destination_address, sign_transaction_params->destination_address, sizeof(destination_address) - 1);
 
@@ -74,6 +76,7 @@ bool copy_transaction_parameters(create_transaction_parameters_t *sign_transacti
     MEMCPY(G_swap_state.amount, amount, sizeof(amount));
     MEMCPY(G_swap_state.destination_address, destination_address, sizeof(G_swap_state.destination_address));
     readU64BE(fees, &G_swap_state.fees);
+    G_swap_state.coin_config = coin_config;
 
     return true;
 }
@@ -111,8 +114,9 @@ parser_error_t check_swap_conditions(parser_tx_t *txObj) {
 
     CHECK_ERROR(parser_getItem(txObj, &uiFields));
 
-    // Check if network is polkadot (Relay Chain) or statemint (Asset Hub Polkadot)
-    if (strcmp("polkadot", tmpValue) != 0 && strcmp("statemint", tmpValue) != 0) {
+    // Check if network is polkadot, statemint, or bittensor
+    if (strcmp("polkadot", tmpValue) != 0 && strcmp("statemint", tmpValue) != 0 &&
+        strcmp("bittensor", tmpValue) != 0) {
         ZEMU_LOGF(200, "Swap not enabled on %s network.\n", tmpValue);
         return parser_swap_tx_wrong_method;
     }
@@ -167,8 +171,9 @@ parser_error_t check_swap_conditions(parser_tx_t *txObj) {
         return parser_swap_tx_wrong_amount;
     }
     char tmpAmount[100] = {0};
-    const zxerr_t zxerr =
-        bytesAmountToStringBalance(G_swap_state.amount, sizeof(G_swap_state.amount), tmpAmount, sizeof(tmpAmount));
+    const zxerr_t zxerr = bytesAmountToStringBalance(G_swap_state.amount, sizeof(G_swap_state.amount),
+                                                      G_swap_state.coin_config.decimals, G_swap_state.coin_config.ticker,
+                                                      tmpAmount, sizeof(tmpAmount));
 
     const size_t strLen = strlen(tmpValue);
     const size_t amountLen = strlen(tmpAmount);

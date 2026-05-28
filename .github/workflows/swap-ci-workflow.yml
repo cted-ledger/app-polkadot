@@ -16,4 +16,4 @@ jobs:
     with:
       branch_for_polkadot: ${{ github.ref }}
       repo_for_polkadot: ${{ github.repository }}
-      test_filter: '"DOT or dot or Polkadot or polkadot"'
+      test_filter: '"DOT or dot or Polkadot or polkadot or TAO or tao or Bittensor or bittensor"'
